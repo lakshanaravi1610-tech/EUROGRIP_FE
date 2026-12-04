@@ -1,3 +1,4 @@
+
 # Eurogrip Connect: frontend
 
 Installable web app (PWA) for Eurogrip Connect. React + Vite, plain JavaScript. English, Hindi and Tamil, light and dark themes, offline queueing of sales and orders.
