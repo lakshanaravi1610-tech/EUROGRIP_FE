@@ -1,12 +1,7 @@
-target/
+node_modules/
+dist/
 .env
 .env.*
 *.log
 .idea/
-.vscode/*
-!.vscode/settings.json
-*.class
-*.jar
-node_modules/
-!.mvn/wrapper/
-!.mvn/wrapper/maven-wrapper.jar
+.vscode/

@@ -1,46 +1,45 @@
-# Eurogrip Connect
+# Eurogrip Connect: frontend
 
-Eurogrip Connect is a mobile-first B2B Progressive Web App connecting Eurogrip with independent mechanic and puncture shops across India. It uses Java 17, Spring Boot, Thymeleaf, PostgreSQL, and a small vanilla-JavaScript offline client. Node.js and npm are not required.
+Installable web app (PWA) for Eurogrip Connect. React + Vite, plain JavaScript. English, Hindi and Tamil, light and dark themes, offline queueing of sales and orders.
 
-## Features
-
-- Separate mechanic and Eurogrip admin roles with phone OTP sign-in.
-- Mechanic dashboard, tyre catalogue, orders, sales, subscriptions, leaderboard, rewards, referrals, and Cloud Vault.
-- Admin analytics, inventory, order and subscription management, rewards, and program economics.
-- Installable PWA with offline sales/order queueing and later synchronization.
-- English, Hindi, and Tamil UI and voice assistance.
+It needs the API in [EUROGRIP_BE](https://github.com/lakshanaravi1610-tech/EUROGRIP_BE).
 
 ## Requirements
 
-- Java 17+
-- Maven 3.9+
-- PostgreSQL (local or Supabase)
+- Node.js 20.19+ or 22.12+
 
 ## Run locally
 
-Create a PostgreSQL database named `eurogrip_connect`, then set the connection variables in the terminal running the app:
+Start the backend first, then:
 
 ```powershell
-$env:DATABASE_URL = "jdbc:postgresql://localhost:5432/eurogrip_connect"
-$env:DATABASE_USERNAME = "postgres"
-$env:DATABASE_PASSWORD = "<your-database-password>"
-$env:EUROGRIP_ADMIN_PHONES = "+919876543210"
+npm install
+npm run dev
 ```
 
-`EUROGRIP_ADMIN_PHONES` accepts a comma-separated list of admin phone numbers. If Supabase Auth is not configured, development OTP is `123456`.
+Open http://localhost:5173. The dev server forwards `/api` to http://localhost:8080; set `BACKEND_URL` if the backend is elsewhere.
 
-Run tests and start the application:
+## Test and build
 
 ```powershell
-mvn test
-mvn spring-boot:run
+npm test
+npm run build
+npm run preview
 ```
 
-Open [http://localhost:8080/login](http://localhost:8080/login). Choose the mechanic or admin role on the login page; role access is enforced by Spring Security.
+The service worker only exists in the built app.
 
-Database migrations run automatically through Flyway. Configure `SUPABASE_URL` and `SUPABASE_ANON_KEY` to use Supabase phone authentication. For Cloud Vault document uploads, also configure `SUPABASE_STORAGE_BUCKET` and `SUPABASE_SERVICE_ROLE_KEY`, and create a private Storage bucket. Never expose the service-role key to the browser or commit credentials. See [Cloud Vault setup](docs/cloud-vault-setup.md).
+## Deploying
 
-## Documentation
+Build with `npm run build` and publish `dist`. The host must:
 
-- [Cloud Vault and private document storage](docs/cloud-vault-setup.md)
-- [Budget assumptions and phased rollout](docs/budget-and-rollout.md)
+- Forward `/api/*` to the backend, so the app and the API share one address. `BACKEND_URL` applies only to `npm run dev` and `npm run preview`.
+- Answer other unknown paths with `index.html`, so links such as `/login?ref=…` work.
+- Use HTTPS. Sign-in uses a session cookie and CSRF tokens.
+- Not cache `index.html`, `service-worker.js` or `offline-core.js` for long periods.
+
+## Working on the app
+
+- Translations are in `src/i18n/messages_{en,hi,ta}.properties`. Add new keys to all three (a test checks this).
+- Pages and the roles that may open them are listed in `src/routes.js`. The server enforces roles independently.
+- Offline storage and sync live in `public/offline-core.js`, shared by the app and the service worker.
