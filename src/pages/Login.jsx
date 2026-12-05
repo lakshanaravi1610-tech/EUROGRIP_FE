@@ -1,117 +1,122 @@
-import { useRef, useState } from "react";
-import { post } from "../api.js";
+import { useEffect, useRef, useState } from "react";
+import { post, put } from "../api.js";
 import { ErrorNote, Eyebrow } from "../components/ui.jsx";
 import { useI18n } from "../i18n.jsx";
-import { ArrowRight, MessageSquareText, Phone, Smartphone } from "lucide-react";
+import { Link } from "../router.jsx";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Phone, UserPlus } from "lucide-react";
 
 const referralPattern = /^[a-f0-9]{32}$/;
+const minimumPassword = 8;
 
-function displayPhone(input) {
-  const digits = input.replace(/\D/g, "");
-  return digits.length >= 10 ? `+91${digits.slice(-10)}` : input;
-}
-
-export default function Login({ referral, expired, onSignIn }) {
+/* Sign in and create account share this card; the address decides which one is shown. */
+export default function Login({ signup, referral, expired, onSignIn }) {
   const { t } = useI18n();
-  const phoneForm = useRef(null);
+  const [shopName, setShopName] = useState("");
   const [phoneNumber, setPhone] = useState("");
-  const [role, setRole] = useState(null);
-  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [visible, setVisible] = useState(false);
   const [error, setError] = useState(null);
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const referralCode = referral?.trim().toLowerCase() || null;
-  const referralValid = referralCode !== null && referralPattern.test(referralCode);
+  // An invitation is kept while the visitor switches between the two forms.
+  const invitation = useRef(null);
+  if (referral !== null) invitation.current = referral.trim().toLowerCase();
+  const invited = invitation.current;
+  const invitationValid = invited !== null && referralPattern.test(invited);
+  const signupPath = invited === null ? "/signup" : `/signup?ref=${encodeURIComponent(invited)}`;
 
-  async function run(work) {
+  useEffect(() => {
+    setPassword("");
+    setRepeat("");
+    setVisible(false);
     setError(null);
-    setMessage("");
+  }, [signup]);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (signup && password !== repeat) return setError({ message: "auth.passwordMismatch" });
+    setError(null);
     setBusy(true);
     try {
-      await work();
+      if (!signup) {
+        onSignIn(await post("/auth/sign-in", { phoneNumber, password }));
+      } else {
+        const user = await post("/auth/sign-up", {
+          phoneNumber, password, referralCode: invitationValid ? invited : null,
+        });
+        // The account exists now. A shop name that cannot be saved can be added on the profile page.
+        await put("/shop-profile", { name: shopName.trim(), city: "", state: "" }).catch(() => {});
+        onSignIn(user);
+      }
     } catch (failure) {
       setError(failure);
-      // The server forgets the pending sign-in when the account has the other role.
-      if (failure.codes?.includes("auth.roleMismatch")) {
-        setRole(null);
-        setCode("");
-      }
-    } finally {
       setBusy(false);
     }
+    return undefined;
   }
 
-  const requestCode = (nextRole) => run(async () => {
-    await post("/auth/request-otp", {
-      phoneNumber, role: nextRole, referralCode: referralValid ? referralCode : null,
-    });
-    setRole(nextRole);
-    setCode("");
-  });
-
-  const chooseRole = (nextRole) => phoneForm.current.reportValidity() && requestCode(nextRole);
-
-  function verify(event) {
-    event.preventDefault();
-    run(async () => onSignIn(await post("/auth/verify-otp", { code })));
-  }
+  const passwordType = visible ? "text" : "password";
 
   return (
     <section className="auth-card" aria-labelledby="auth-title">
-      <div className="auth-icon" aria-hidden="true">{role ? <MessageSquareText /> : <Smartphone />}</div>
-      <Eyebrow>{t(role ? "auth.verifyEyebrow" : "auth.eyebrow")}</Eyebrow>
-      <h1 className="auth-title" id="auth-title">{t(role ? "auth.verifyTitle" : "auth.title")}</h1>
+      <nav className="auth-tabs">
+        <Link to="/login" aria-current={signup ? undefined : "page"}>{t("auth.signin")}</Link>
+        <Link to={signupPath} aria-current={signup ? "page" : undefined}>{t("auth.signup")}</Link>
+      </nav>
+      <div className="auth-icon" aria-hidden="true">{signup ? <UserPlus /> : <LockKeyhole />}</div>
+      <Eyebrow>{t("auth.eyebrow")}</Eyebrow>
+      <h1 className="auth-title" id="auth-title">{t(signup ? "auth.signupTitle" : "auth.title")}</h1>
+      <p className="auth-description">{t(signup ? "auth.signupDescription" : "auth.description")}</p>
       {expired && !error && <p className="form-error" role="alert">{t("common.sessionExpired")}</p>}
-      {referralCode !== null && !referralValid && <p className="form-error" role="alert">{t("referral.invalid")}</p>}
+      {signup && invited !== null && !invitationValid && <p className="form-error" role="alert">{t("referral.invalid")}</p>}
 
-      {!role ? (
-        <>
-          <p className="auth-description">{t("auth.description")}</p>
-          <form className="auth-form" ref={phoneForm}
-            onSubmit={(event) => { event.preventDefault(); setMessage(t("auth.chooseRole")); }}>
-            <label htmlFor="phone-number">{t("auth.phone")}</label>
-            <div className="phone-input">
-              <span aria-hidden="true"><Phone /> +91</span>
-              <input id="phone-number" type="tel" inputMode="tel" autoComplete="tel-national" maxLength="16" required
-                placeholder="98765 43210" aria-describedby="phone-help"
-                value={phoneNumber} onChange={(event) => setPhone(event.target.value)} />
-            </div>
-            <p className="input-hint" id="phone-help">{t("auth.phoneHint")}</p>
-            <p className="input-hint">{t("auth.chooseRole")}</p>
-            {message && <p className="form-error" role="alert">{message}</p>}
-            <ErrorNote error={error} />
-            {[["ADMIN", "auth.adminEntry"], ["MECHANIC", "auth.mechanicEntry"]].map(([value, label]) => (
-              <button key={value} className="auth-submit" type="button" disabled={busy} onClick={() => chooseRole(value)}>
-                <span>{t(label)}</span><span aria-hidden="true"><ArrowRight /></span>
-              </button>
-            ))}
-          </form>
-          <p className="auth-privacy">{t("auth.privacy")}</p>
-        </>
-      ) : (
-        <>
-          <p className="auth-description">{t("auth.codeSent")} <strong>{displayPhone(phoneNumber)}</strong>.</p>
-          <form className="auth-form" onSubmit={verify}>
-            <label htmlFor="otp-code">{t("auth.otp")}</label>
-            <input className="otp-input" id="otp-code" inputMode="numeric" autoComplete="one-time-code"
-              pattern="[0-9]{6}" minLength="6" maxLength="6" required autoFocus placeholder="••••••"
-              value={code} onChange={(event) => setCode(event.target.value)} />
-            <ErrorNote error={error} />
-            <button className="auth-submit" type="submit" disabled={busy}>
-              <span>{t("auth.verify")}</span><span aria-hidden="true"><ArrowRight /></span>
-            </button>
-          </form>
-          <div className="resend-form">
-            <button className="text-button" type="button" disabled={busy} onClick={() => requestCode(role)}>
-              {t("auth.resend")}
-            </button>
-            <button className="text-button" type="button" onClick={() => { setRole(null); setError(null); }}>
-              {t("auth.back")}
-            </button>
-          </div>
-        </>
-      )}
+      <form className="auth-form" onSubmit={submit}>
+        {signup && (
+          <>
+            <label htmlFor="shop-name">{t("auth.shopName")}</label>
+            <input className="auth-input" id="shop-name" autoComplete="organization" maxLength="160" required
+              pattern=".*\S.*" value={shopName} onChange={(event) => setShopName(event.target.value)} />
+          </>
+        )}
+        <label htmlFor="phone-number">{t("auth.phone")}</label>
+        <div className="phone-input">
+          <span aria-hidden="true"><Phone /> +91</span>
+          <input id="phone-number" type="tel" inputMode="tel" autoComplete="username" maxLength="16" required
+            placeholder="98765 43210" aria-describedby="phone-help"
+            value={phoneNumber} onChange={(event) => setPhone(event.target.value)} />
+        </div>
+        <p className="input-hint" id="phone-help">{t("auth.phoneHint")}</p>
+        <label htmlFor="password">{t("auth.password")}</label>
+        <div className="phone-input">
+          <input id="password" type={passwordType} autoComplete={signup ? "new-password" : "current-password"} required
+            minLength={signup ? minimumPassword : undefined} maxLength="72"
+            aria-describedby={signup ? "password-help" : undefined}
+            value={password} onChange={(event) => setPassword(event.target.value)} />
+          <button className="reveal" type="button" aria-pressed={visible} title={t("auth.showPassword")}
+            aria-label={t("auth.showPassword")} onClick={() => setVisible(!visible)}>
+            {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          </button>
+        </div>
+        {signup && (
+          <>
+            <p className="input-hint" id="password-help">{t("auth.passwordHint")}</p>
+            <label htmlFor="repeat-password">{t("auth.confirmPassword")}</label>
+            <input className="auth-input" id="repeat-password" type={passwordType} autoComplete="new-password" required
+              maxLength="72" value={repeat} onChange={(event) => setRepeat(event.target.value)} />
+          </>
+        )}
+        <ErrorNote error={error} />
+        <button className="auth-submit" type="submit" disabled={busy}>
+          <span>{t(signup ? "auth.signup" : "auth.signin")}</span><span aria-hidden="true"><ArrowRight /></span>
+        </button>
+      </form>
+
+      <p className="auth-switch">
+        {t(signup ? "auth.haveAccount" : "auth.noAccount")}{" "}
+        <Link to={signup ? "/login" : signupPath}>{t(signup ? "auth.signin" : "auth.signup")}</Link>
+      </p>
+      <p className="auth-privacy">{t("auth.privacy")}</p>
     </section>
   );
 }

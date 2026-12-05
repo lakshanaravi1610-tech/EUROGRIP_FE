@@ -2,6 +2,7 @@ import { Eyebrow } from "../components/ui.jsx";
 import { useI18n } from "../i18n.jsx";
 import { Gift, Handshake, Package, ReceiptText, Search, Sparkle, TrendingUp } from "lucide-react";
 import TyreIcon from "../components/TyreIcon.jsx";
+import { Link } from "../router.jsx";
 
 export default function Home() {
   const { t } = useI18n();
@@ -17,6 +18,10 @@ export default function Home() {
           <Eyebrow>{t("home.eyebrow")}</Eyebrow>
           <h1 id="hero-title">{t("home.title")}</h1>
           <p className="hero-intro">{t("home.intro")}</p>
+          <div className="hero-actions">
+            <Link className="primary-link" to="/signup">{t("auth.signup")}</Link>
+            <Link className="secondary-link" to="/login">{t("auth.signin")}</Link>
+          </div>
           <div className="hero-tags">
             <span><span aria-hidden="true"><TyreIcon /></span>{t("home.primary")}</span>
             <span><span aria-hidden="true"><Handshake /></span>{t("home.secondary")}</span>

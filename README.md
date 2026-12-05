@@ -35,7 +35,7 @@ The service worker only exists in the built app.
 Build with `npm run build` and publish `dist`. On Vercel, `vercel.json` forwards `/api` to the backend and serves `index.html` for page links; change the address there if the backend moves. Any host must:
 
 - Forward `/api/*` to the backend, so the app and the API share one address. `BACKEND_URL` applies only to `npm run dev` and `npm run preview`.
-- Answer other unknown paths with `index.html`, so links such as `/login?ref=…` work.
+- Answer other unknown paths with `index.html`, so links such as `/signup?ref=…` work.
 - Use HTTPS. Sign-in uses a session cookie and CSRF tokens.
 - Not cache `index.html`, `service-worker.js` or `offline-core.js` for long periods.
 

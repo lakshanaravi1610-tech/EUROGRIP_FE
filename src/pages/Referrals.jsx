@@ -9,7 +9,7 @@ export default function Referrals() {
   const summary = useLoad("/referrals/me");
   const input = useRef(null);
   const [status, setStatus] = useState("");
-  const url = summary.data ? `${window.location.origin}/login?ref=${summary.data.referralCode}` : "";
+  const url = summary.data ? `${window.location.origin}/signup?ref=${summary.data.referralCode}` : "";
 
   async function share() {
     try {

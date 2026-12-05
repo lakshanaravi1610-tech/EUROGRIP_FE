@@ -96,13 +96,18 @@ export default function App() {
   if (user === undefined) return <main className="content-main page-shell"><p className="loading">{t("common.loading")}</p></main>;
 
   if (!user) {
-    const login = pathname !== "/";
+    const home = pathname === "/";
+    const signup = pathname === "/signup";
+    const referral = query.get("ref");
+    // Invitation links shared before sign-up had its own address point at /login.
+    const elsewhere = pathname === "/login" && referral !== null ? `/signup?ref=${encodeURIComponent(referral)}`
+      : home || signup || pathname === "/login" ? null : "/login";
     return (
-      <Layout mainClass={login ? "auth-main" : "home-main"}>
-        {pathname !== "/" && pathname !== "/login" && <Redirect to="/login" />}
-        {login
-          ? <Login referral={query.get("ref")} expired={expired} onSignIn={signIn} />
-          : <Home />}
+      <Layout mainClass={home ? "home-main" : "auth-main"}>
+        {elsewhere && <Redirect to={elsewhere} />}
+        {home
+          ? <Home />
+          : <Login signup={signup} referral={referral} expired={expired} onSignIn={signIn} />}
       </Layout>
     );
   }
